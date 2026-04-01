@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agent Automation Scorecard</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <p class="eyebrow">Trend-based MVP</p>
+        <h1>Agent Automation Scorecard</h1>
+        <p class="lede">
+          AI workflow automation is trending because teams want agents that do useful work inside existing tools, not giant moonshot platforms.
+          This app helps you decide whether a workflow is actually a good one-day MVP.
+        </p>
+      </section>
+
+      <section class="panel grid">
+        <div>
+          <h2>Workflow brief</h2>
+          <form id="scorecard-form" class="form">
+            <label>
+              Workflow task
+              <textarea name="task" required placeholder="e.g. Qualify inbound leads and draft CRM notes"></textarea>
+            </label>
+            <label>
+              Trigger
+              <input name="trigger" required placeholder="e.g. new form submission" />
+            </label>
+            <label>
+              Frequency
+              <select name="frequency">
+                <option>hourly</option>
+                <option selected>daily</option>
+                <option>weekly</option>
+                <option>monthly</option>
+                <option>ad hoc</option>
+              </select>
+            </label>
+            <label>
+              Systems involved
+              <input name="systems" required placeholder="e.g. Website form, CRM, email" />
+            </label>
+            <label>
+              Risk level
+              <select name="risk">
+                <option>low</option>
+                <option selected>medium</option>
+                <option>high</option>
+              </select>
+            </label>
+            <label>
+              Business goal
+              <textarea name="goal" required placeholder="e.g. Reduce manual triage time for sales ops"></textarea>
+            </label>
+            <div class="actions">
+              <button type="submit">Analyze workflow</button>
+            </div>
+          </form>
+        </div>
+
+        <aside>
+          <h2>Quick presets</h2>
+          <div class="preset-list">
+            {% for key, preset in presets.items() %}
+            <button type="button" class="preset" data-preset='{{ preset | tojson }}'>{{ preset.name }}</button>
+            {% endfor %}
+          </div>
+          <div class="trend-note">
+            <h3>Why this trend made the cut</h3>
+            <ul>
+              <li>Appeared across Product Hunt, GitHub/open-source, and blog coverage.</li>
+              <li>Recent snippets emphasized agents embedded into day-to-day workflows.</li>
+              <li>Small workflow evaluators are buildable in one day; full agent operating systems are not.</li>
+            </ul>
+          </div>
+        </aside>
+      </section>
+
+      <section id="results" class="panel hidden">
+        <div class="score-row">
+          <div>
+            <p class="eyebrow">Automation fit score</p>
+            <h2><span id="score">0</span>/100</h2>
+          </div>
+          <div class="badge" id="verdict">Waiting for analysis</div>
+        </div>
+
+        <div class="results-grid">
+          <article>
+            <h3>Why this score</h3>
+            <ul id="reasons"></ul>
+          </article>
+          <article>
+            <h3>Recommended handoff map</h3>
+            <ol id="steps"></ol>
+          </article>
+          <article>
+            <h3>Safeguards</h3>
+            <ul id="safeguards"></ul>
+          </article>
+          <article>
+            <h3>Scope cuts</h3>
+            <ul id="scope-cuts"></ul>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const form = document.getElementById('scorecard-form');
+      const results = document.getElementById('results');
+      const scoreEl = document.getElementById('score');
+      const verdictEl = document.getElementById('verdict');
+      const reasonsEl = document.getElementById('reasons');
+      const stepsEl = document.getElementById('steps');
+      const safeguardsEl = document.getElementById('safeguards');
+      const scopeCutsEl = document.getElementById('scope-cuts');
+
+      function fillList(container, items, mapper) {
+        container.innerHTML = '';
+        items.forEach((item) => {
+          const li = document.createElement('li');
+          li.innerHTML = mapper(item);
+          container.appendChild(li);
+        });
+      }
+
+      async function renderAnalysis(payload) {
+        const response = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+
+        results.classList.remove('hidden');
+        scoreEl.textContent = data.score;
+        verdictEl.textContent = data.verdict;
+        fillList(reasonsEl, data.reasons, (item) => item);
+        fillList(stepsEl, data.steps, (step) => `<strong>${step.owner}:</strong> ${step.title}<br /><span>${step.detail}</span>`);
+        fillList(safeguardsEl, data.safeguards, (item) => item);
+        fillList(scopeCutsEl, data.scopeCuts, (item) => item);
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+        await renderAnalysis(payload);
+      });
+
+      document.querySelectorAll('.preset').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const preset = JSON.parse(button.dataset.preset);
+          Object.entries(preset).forEach(([key, value]) => {
+            const field = form.elements.namedItem(key);
+            if (field) field.value = value;
+          });
+          await renderAnalysis(preset);
+        });
+      });
+    </script>
+  </body>
+</html>
